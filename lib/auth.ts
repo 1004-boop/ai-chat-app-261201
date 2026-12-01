@@ -51,8 +51,12 @@ export async function signOut() {
 }
 
 export function authErrorMessage(error: unknown) {
+  const code = error instanceof Error && "code" in error && typeof error.code === "string" ? error.code : "";
   const message = error instanceof Error ? error.message : "";
-  const lower = message.toLowerCase();
+  const lower = `${code} ${message}`.toLowerCase();
+  if (lower.includes("over_email_send_rate_limit") || lower.includes("email rate limit")) {
+    return "인증 메일을 너무 많이 보냈습니다. 잠시 후 다시 시도하세요.";
+  }
   const signupDisabled =
     (lower.includes("signup") && (lower.includes("disabled") || lower.includes("not allowed"))) ||
     (lower.includes("provider") && lower.includes("disabled")) ||
