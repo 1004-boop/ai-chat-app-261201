@@ -1,5 +1,5 @@
 import { asDisconnected, type InspectorServer, type McpServerConfig } from "@/lib/mcp-inspector";
-import { ensureAnonymousUser, getSupabase, isUuid, storageErrorMessage } from "@/lib/supabase";
+import { getSupabase, isUuid, storageErrorMessage } from "@/lib/supabase";
 
 export const MCP_STORAGE_KEY = "ai-chat-mcp-servers";
 
@@ -23,6 +23,8 @@ const INITIAL: McpStorageSnapshot = { ready: false, error: null, servers: [], se
 
 let store = INITIAL;
 let hydrated = false;
+let listening = false;
+let generation = 0;
 let dirty = false;
 let savedFingerprint = "";
 let pending: StoredServer[] | null = null;
@@ -45,6 +47,19 @@ export function getServerMcpSnapshot(): McpStorageSnapshot {
   return INITIAL;
 }
 
+export function resetMcpStorage() {
+  generation += 1;
+  hydrated = false;
+  dirty = false;
+  pending = null;
+  pendingFingerprint = "";
+  savedFingerprint = "";
+  if (timer) clearTimeout(timer);
+  timer = null;
+  store = INITIAL;
+  emit();
+}
+
 export function replaceMcpServers(servers: InspectorServer[], selectedId: string | null) {
   store = { ...store, servers, selectedId };
   if (!store.ready) {
@@ -61,16 +76,21 @@ function emit() {
 }
 
 function ensureHydrated() {
-  if (hydrated || typeof window === "undefined") return;
+  if (typeof window === "undefined") return;
+  if (!listening) {
+    listening = true;
+    window.addEventListener("pagehide", flushPending);
+  }
+  if (hydrated) return;
   hydrated = true;
-  window.addEventListener("pagehide", flushPending);
   void hydrate();
 }
 
 async function hydrate() {
+  const gen = generation;
   try {
-    await ensureAnonymousUser();
     if (dirty) {
+      if (gen !== generation) return;
       store = { ...store, ready: true, error: null };
       emit();
       schedulePersist();
@@ -78,18 +98,22 @@ async function hydrate() {
     }
 
     const remote = await loadRemote();
+    if (gen !== generation) return;
     const local = loadLocal();
     let servers = remote;
     if (remote.length === 0 && local.length > 0) {
-      servers = local;
       await writeServers(storedOf(local));
+      if (gen !== generation) return;
+      servers = local;
     }
+    if (gen !== generation) return;
     if (remote.length > 0 || local.length > 0 || localStorage.getItem(MCP_STORAGE_KEY)) {
       localStorage.removeItem(MCP_STORAGE_KEY);
     }
     savedFingerprint = JSON.stringify(storedOf(servers));
     store = { ready: true, error: null, servers, selectedId: servers[0]?.id ?? null };
   } catch (error) {
+    if (gen !== generation) return;
     store = { ...store, ready: true, error: storageErrorMessage(error) };
   }
   emit();
@@ -124,9 +148,12 @@ function flushPending() {
   const encoded = pendingFingerprint;
   pending = null;
   if (!payload || encoded === savedFingerprint) return;
+  const gen = generation;
   chain = chain
     .then(async () => {
+      if (gen !== generation) return;
       await writeServers(payload);
+      if (gen !== generation) return;
       savedFingerprint = encoded;
       if (store.error) {
         store = { ...store, error: null };
@@ -134,6 +161,7 @@ function flushPending() {
       }
     })
     .catch((error: unknown) => {
+      if (gen !== generation) return;
       store = { ...store, error: storageErrorMessage(error) };
       emit();
     });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { CapabilityBrowser } from "@/components/inspector/capability-browser";
 import { ConfigImportDialog } from "@/components/inspector/config-import-dialog";
 import { ServerFormDialog } from "@/components/inspector/server-form-dialog";
@@ -155,11 +156,12 @@ export function InspectorScreen() {
             <Link href="/" className={buttonVariants({ variant: "outline" })}>
               채팅
             </Link>
+            <SignOutButton />
           </div>
         </div>
       </header>
       <p className="border-b px-4 py-2 text-center text-xs text-muted-foreground">
-        서버 이름, 명령, URL은 이 브라우저의 Supabase 계정에 저장됩니다. 환경 변수와 헤더는 저장되지 않습니다. 공유 PC에서는
+        서버 이름, 명령, URL은 로그인한 계정에 저장됩니다. 환경 변수와 헤더는 저장되지 않습니다. 공유 PC에서는
         명령, URL, 환경 변수, 헤더를 입력하지 마세요.
       </p>
       {state.error ? (

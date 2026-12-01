@@ -20,7 +20,7 @@
 
 - LLM(Gemini)과 MCP 호출은 서버에서만 한다. 클라이언트에서 직접 호출하지 않는다.
 - API 키는 `.env.local`에만 둔다. 코드, 로그, localStorage에 키를 넣지 않는다. `.env*`는 커밋하지 않는다. `NEXT_PUBLIC_`으로 노출하는 값은 `NEXT_PUBLIC_SUPABASE_URL`과 `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`뿐이다.
-- 대화 1개와 MCP 서버 메타데이터는 Supabase Postgres에 둔다. 브라우저 클라이언트는 `@supabase/supabase-js`와 publishable key만 사용한다. 서비스 롤 키는 쓰지 않는다. ORM은 추가하지 않는다. 스키마 변경은 Supabase 마이그레이션으로 한다.
+- 로그인한 사용자의 채팅방과 MCP 서버 메타데이터는 Supabase Postgres에 둔다. 브라우저 클라이언트는 `@supabase/supabase-js`와 publishable key만 사용한다. 서비스 롤 키는 쓰지 않는다. ORM은 추가하지 않는다. 스키마 변경은 Supabase 마이그레이션으로 한다.
 - 요청된 범위만 구현한다. 소스 파일은 500줄을 넘기지 않는다.
 
 ### Do

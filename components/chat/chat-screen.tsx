@@ -3,15 +3,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { RotateCcw } from "lucide-react";
+import { SignOutButton } from "@/components/auth/sign-out-button";
 import { Composer } from "@/components/chat/composer";
 import { MessageList } from "@/components/chat/message-list";
+import { RoomList } from "@/components/chat/room-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ChatRequestError, type ChatErrorBody, type ChatMessage, type ChatToolUse } from "@/lib/chat";
 import {
+  createChatRoom,
+  deleteChatRoom,
   getChatSessionSnapshot,
   getChatStorageSnapshot,
   getServerChatStorageSnapshot,
   replaceChatSession,
+  selectChatRoom,
   subscribeChatSession,
 } from "@/lib/chat-storage";
 import { streamChat } from "@/lib/chat-stream";
@@ -28,7 +33,7 @@ export function ChatScreen({ model }: ChatScreenProps) {
     getServerChatStorageSnapshot,
   );
   const session = storage.session;
-  const storageBlocked = !storage.ready || (storage.error !== null && session.messages.length === 0);
+  const inputBlocked = !storage.ready || session.id.length === 0;
   const mcp = useSyncExternalStore(subscribeMcpServers, getMcpSnapshot, getServerMcpSnapshot);
   const connected = mcp.servers.filter((server) => server.status === "connected" && server.sessionId);
   const sessionIds = connected.flatMap((server) => (server.sessionId ? [server.sessionId] : []));
@@ -92,7 +97,7 @@ export function ChatScreen({ model }: ChatScreenProps) {
 
   function submit() {
     const text = draft.trim();
-    if (!text || streaming || storageBlocked) return;
+    if (!text || streaming || inputBlocked) return;
     const history = [
       ...session.messages,
       { id: crypto.randomUUID(), role: "user" as const, content: text },
@@ -135,18 +140,48 @@ export function ChatScreen({ model }: ChatScreenProps) {
     if (messages.at(-1)?.role !== "user") setError(null);
   }
 
-  function startNewChat() {
-    if (storageBlocked) return;
+  function stopActiveRun() {
     runRef.current += 1;
     abortRef.current?.abort();
     setStreaming(false);
+  }
+
+  function startNewChat() {
+    if (!storage.ready) return;
+    stopActiveRun();
     setError(null);
     setDraft("");
-    replaceChatSession({ id: crypto.randomUUID(), messages: [] });
+    createChatRoom();
+  }
+
+  function openRoom(id: string) {
+    if (id === session.id) return;
+    stopActiveRun();
+    setError(null);
+    setDraft("");
+    selectChatRoom(id);
+  }
+
+  function removeRoom(id: string) {
+    if (session.id === id) {
+      stopActiveRun();
+      setError(null);
+      setDraft("");
+    }
+    deleteChatRoom(id);
   }
 
   return (
-    <section className="flex h-dvh flex-col bg-background">
+    <section className="flex h-dvh min-h-0 flex-col bg-background md:flex-row">
+      <RoomList
+        rooms={storage.rooms}
+        activeId={session.id}
+        disabled={!storage.ready}
+        onCreate={startNewChat}
+        onSelect={openRoom}
+        onDelete={removeRoom}
+      />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="border-b">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <div className="min-w-0">
@@ -160,14 +195,12 @@ export function ChatScreen({ model }: ChatScreenProps) {
             <Link href="/inspector" className={buttonVariants({ variant: "outline" })}>
               인스펙터
             </Link>
-            <Button type="button" variant="outline" disabled={storageBlocked} onClick={startNewChat}>
-              새 대화
-            </Button>
+            <SignOutButton />
           </div>
         </div>
       </header>
       <p className="border-b px-4 py-2 text-center text-xs text-muted-foreground">
-        대화는 이 브라우저의 Supabase 계정에 저장됩니다. 공유 PC에서는 민감한 내용을 남기지 마세요.
+        대화는 로그인한 계정의 채팅방에 저장됩니다. 공유 PC에서는 민감한 내용을 남기지 마세요.
       </p>
       {storage.error ? (
         <p className="px-4 py-2 text-center text-sm text-destructive" role="alert">
@@ -177,7 +210,13 @@ export function ChatScreen({ model }: ChatScreenProps) {
       <MessageList
         messages={session.messages}
         streaming={streaming}
-        emptyLabel={storage.ready ? undefined : "대화를 불러오는 중입니다."}
+        emptyLabel={
+          storage.ready
+            ? session.id
+              ? undefined
+              : "새 대화를 누르면 채팅을 시작할 수 있습니다."
+            : "대화를 불러오는 중입니다."
+        }
         onDelete={deleteMessage}
       />
       {error ? (
@@ -196,11 +235,19 @@ export function ChatScreen({ model }: ChatScreenProps) {
         <Composer
           value={draft}
           streaming={streaming}
-          disabled={storageBlocked}
+          disabled={inputBlocked}
+          placeholder={
+            storage.ready
+              ? session.id
+                ? "메시지를 입력하세요"
+                : "새 대화를 누르면 메시지를 보낼 수 있습니다"
+              : "대화를 불러오는 중입니다"
+          }
           onChange={setDraft}
           onSubmit={submit}
           onStop={stop}
         />
+      </div>
       </div>
     </section>
   );

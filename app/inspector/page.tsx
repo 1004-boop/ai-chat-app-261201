@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthGate } from "@/components/auth/auth-gate";
 import { InspectorScreen } from "@/components/inspector/inspector-screen";
 
 export const metadata: Metadata = {
@@ -7,5 +8,9 @@ export const metadata: Metadata = {
 };
 
 export default function InspectorPage() {
-  return <InspectorScreen />;
+  return (
+    <AuthGate>
+      <InspectorScreen />
+    </AuthGate>
+  );
 }

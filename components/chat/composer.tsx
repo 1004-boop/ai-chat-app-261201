@@ -8,12 +8,21 @@ type ComposerProps = {
   value: string;
   streaming: boolean;
   disabled?: boolean;
+  placeholder?: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   onStop: () => void;
 };
 
-export function Composer({ value, streaming, disabled = false, onChange, onSubmit, onStop }: ComposerProps) {
+export function Composer({
+  value,
+  streaming,
+  disabled = false,
+  placeholder = "메시지를 입력하세요",
+  onChange,
+  onSubmit,
+  onStop,
+}: ComposerProps) {
   return (
     <form
       className="mx-auto flex w-full max-w-3xl flex-col gap-2 px-4 py-4"
@@ -30,7 +39,7 @@ export function Composer({ value, streaming, disabled = false, onChange, onSubmi
           id="chat-message"
           name="message"
           value={value}
-          placeholder={disabled ? "대화를 불러오는 중입니다" : "메시지를 입력하세요"}
+          placeholder={placeholder}
           rows={2}
           disabled={streaming || disabled}
           onChange={(event) => onChange(event.target.value)}
